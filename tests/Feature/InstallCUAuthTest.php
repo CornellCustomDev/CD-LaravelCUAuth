@@ -86,9 +86,9 @@ class InstallCUAuthTest extends TestCase
     public function testCanInstallSamlCerts()
     {
         $basePath = $this->applicationBasePath();
-        $idpCertPath = "$basePath/storage/app/keys/idp_cert.pem";
-        $spKeyPath = "$basePath/storage/app/keys/sp_key.pem";
-        $spCertPath = "$basePath/storage/app/keys/sp_cert.pem";
+        $idpCertPath = "$basePath/storage/app/private/keys/idp_cert.pem";
+        $spKeyPath = "$basePath/storage/app/private/keys/sp_key.pem";
+        $spCertPath = "$basePath/storage/app/private/keys/sp_cert.pem";
         $this->assertFileDoesNotExist($idpCertPath);
         $this->assertFileDoesNotExist($spKeyPath);
         $this->assertFileDoesNotExist($spCertPath);
@@ -110,16 +110,16 @@ class InstallCUAuthTest extends TestCase
         $this->assertStringContainsString('-----END CERTIFICATE-----', $certFile);
 
         // Confirm we can get the certs via the config
-        config(['php-saml-toolkit.idp.x509cert' => File::get("$basePath/storage/app/keys/idp_cert.pem")]);
+        config(['php-saml-toolkit.idp.x509cert' => File::get("$basePath/storage/app/private/keys/idp_cert.pem")]);
         $this->assertStringContainsString('test-cornell-idp-cert-contents', config('php-saml-toolkit.idp.x509cert'));
     }
 
     public function testCanInstallWeillSamlCerts()
     {
         $basePath = $this->applicationBasePath();
-        $idpCertPath = "$basePath/storage/app/keys/idp_cert.pem";
-        $spKeyPath = "$basePath/storage/app/keys/sp_key.pem";
-        $spCertPath = "$basePath/storage/app/keys/sp_cert.pem";
+        $idpCertPath = "$basePath/storage/app/private/keys/idp_cert.pem";
+        $spKeyPath = "$basePath/storage/app/private/keys/sp_key.pem";
+        $spCertPath = "$basePath/storage/app/private/keys/sp_cert.pem";
         $this->assertFileDoesNotExist($idpCertPath);
         $this->assertFileDoesNotExist($spKeyPath);
         $this->assertFileDoesNotExist($spCertPath);
@@ -141,16 +141,16 @@ class InstallCUAuthTest extends TestCase
         $this->assertStringContainsString('-----END CERTIFICATE-----', $certFile);
 
         // Confirm we can get the certs via the config
-        config(['php-saml-toolkit.idp.x509cert' => File::get("$basePath/storage/app/keys/idp_cert.pem")]);
+        config(['php-saml-toolkit.idp.x509cert' => File::get("$basePath/storage/app/private/keys/idp_cert.pem")]);
         $this->assertStringContainsString('test-weill-idp-cert-contents', config('php-saml-toolkit.idp.x509cert'));
     }
 
     public function testCanInstallDiscoveryIdpSettings()
     {
         $basePath = $this->applicationBasePath();
-        $cornellSettingsPath = "$basePath/storage/app/keys/idp_cornell.json";
-        $weillSettingsPath = "$basePath/storage/app/keys/idp_weill.json";
-        $idpCertPath = "$basePath/storage/app/keys/idp_cert.pem";
+        $cornellSettingsPath = "$basePath/storage/app/private/keys/idp_cornell.json";
+        $weillSettingsPath = "$basePath/storage/app/private/keys/idp_weill.json";
+        $idpCertPath = "$basePath/storage/app/private/keys/idp_cert.pem";
         $this->assertFileDoesNotExist($cornellSettingsPath);
         $this->assertFileDoesNotExist($weillSettingsPath);
 
@@ -171,7 +171,7 @@ class InstallCUAuthTest extends TestCase
     public function testCanInstallDiscoveryIdpSettingsWhenSpKeysAreRequired()
     {
         $basePath = $this->applicationBasePath();
-        $spKeyPath = "$basePath/storage/app/keys/sp_key.pem";
+        $spKeyPath = "$basePath/storage/app/private/keys/sp_key.pem";
         $this->assertFileDoesNotExist($spKeyPath);
 
         // A fresh install whose SP config requires keys that do not exist yet
@@ -184,7 +184,7 @@ class InstallCUAuthTest extends TestCase
         $this->artisan('cu-auth:generate-keys')
             ->assertSuccessful();
 
-        $this->assertFileExists("$basePath/storage/app/keys/idp_cornell.json");
+        $this->assertFileExists("$basePath/storage/app/private/keys/idp_cornell.json");
         $this->assertFileExists($spKeyPath);
     }
 
@@ -211,7 +211,7 @@ class InstallCUAuthTest extends TestCase
         // Delete files from previous tests
         File::delete("$basePath/config/cu-auth.php");
         File::delete("$basePath/config/php-saml-toolkit.php");
-        File::deleteDirectory("$basePath/storage/app/keys");
+        File::deleteDirectory("$basePath/storage/app/private/keys");
         File::deleteDirectory("$basePath/resources/views/vendor/cu-auth");
     }
 }

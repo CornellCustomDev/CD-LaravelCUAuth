@@ -2,7 +2,7 @@
 
 namespace CornellCustomDev\LaravelStarterKit\CUAuth\Tests\Feature\Concerns;
 
-use Illuminate\Support\Facades\File;
+use CornellCustomDev\LaravelStarterKit\CUAuth\Saml\CertStore;
 
 trait WritesIdpSettings
 {
@@ -11,9 +11,7 @@ trait WritesIdpSettings
      */
     protected function writeIdpSettings(string $key, string $entityId): void
     {
-        $certPath = config('cu-auth.cert-path');
-        File::ensureDirectoryExists($certPath);
-        File::put("$certPath/idp_$key.json", json_encode([
+        app(CertStore::class)->put(CertStore::idpSettingsFilename($key), json_encode([
             'entityId' => $entityId,
             'singleSignOnService' => ['url' => "$entityId/sso"],
             'x509cert' => "test-$key-idp-cert-contents",

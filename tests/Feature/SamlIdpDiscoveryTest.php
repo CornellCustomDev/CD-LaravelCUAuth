@@ -4,10 +4,10 @@ namespace CornellCustomDev\LaravelStarterKit\CUAuth\Tests\Feature;
 
 use CornellCustomDev\LaravelStarterKit\CUAuth\Managers\IdentityManager;
 use CornellCustomDev\LaravelStarterKit\CUAuth\Managers\SamlIdentityManager;
+use CornellCustomDev\LaravelStarterKit\CUAuth\Saml\CertStore;
 use CornellCustomDev\LaravelStarterKit\CUAuth\Saml\IdpDiscovery;
 use CornellCustomDev\LaravelStarterKit\CUAuth\Tests\Feature\Concerns\WritesIdpSettings;
 use Exception;
-use Illuminate\Support\Facades\File;
 use OneLogin\Saml2\Settings;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -70,8 +70,9 @@ class SamlIdpDiscoveryTest extends FeatureTestCase
     #[DataProvider('brokenIdpSettings')]
     public function testBrokenIdpSettingsFailAllDiscoveryLogins(?string $contents)
     {
-        $file = config('cu-auth.cert-path').'/idp_weill.json';
-        $contents === null ? File::delete($file) : File::put($file, $contents);
+        $certStore = app(CertStore::class);
+        $file = CertStore::idpSettingsFilename('weill');
+        $contents === null ? $certStore->delete($file) : $certStore->put($file, $contents);
 
         // Fails before the user leaves for the discovery service...
         $this->get(route('cu-auth.sso-login', ['redirect_url' => '/home']))
