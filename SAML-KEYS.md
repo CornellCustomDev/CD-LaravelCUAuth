@@ -69,11 +69,12 @@ php artisan vendor:publish --tag=starterkit:php-saml-toolkit-config --force
 The files are in `storage/app/keys`.
 
 1. Replace the published configs (above).
-2. Move the files to the new default location (if the default disk is not `local`, see 
-   [Upgrading from 2.0](#upgrading-from-20)):
+2. Move the files to `keys` on the default disk. Where the default disk is `local`:
    ```bash
    mv storage/app/keys storage/app/private/keys
    ```
+   Where the default disk is not `local`, move the files to `keys` on that disk, or set `SAML_CERT_DISK=local` and 
+   move them as above.
 
 ### With a custom cert path
 
@@ -81,6 +82,8 @@ The files are in `storage/app/keys`.
 
 1. Replace the published configs (above). `cert-path` is now `cert_path`, a path within the cert disk (the default 
    disk, `storage/app/private` in a standard installation) and not within `storage/`.
-2. Move the files to `storage/app/private/keys` and remove `SAML_CERT_PATH`. To keep them somewhere else, set 
-   `SAML_CERT_DISK` and `SAML_CERT_PATH` as in [Location](#location).
+2. Move the files to `keys` on the default disk and remove `SAML_CERT_PATH`. Where the default disk is `local`, that 
+   is `storage/app/private/keys`. Where it is not, move the files to that disk, or set `SAML_CERT_DISK=local` to keep 
+   them in `storage/app/private/keys`. To keep them somewhere else, set `SAML_CERT_DISK` and `SAML_CERT_PATH` as in 
+   [Location](#location).
 3. If a build script writes `sp_key.pem` and `sp_cert.pem` to the previous path, change it to write to the new one.
