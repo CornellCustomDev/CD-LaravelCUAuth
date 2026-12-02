@@ -6,8 +6,8 @@ use CornellCustomDev\LaravelStarterKit\CUAuth\DataObjects\RemoteIdentity;
 use CornellCustomDev\LaravelStarterKit\CUAuth\Managers\IdentityManager;
 use CornellCustomDev\LaravelStarterKit\CUAuth\Managers\SamlIdentityManager;
 use CornellCustomDev\LaravelStarterKit\CUAuth\Managers\ShibIdentityManager;
+use CornellCustomDev\LaravelStarterKit\CUAuth\Saml\CertStore;
 use CornellCustomDev\LaravelStarterKit\CUAuth\Tests\Feature\Concerns\WritesIdpSettings;
-use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\View;
 use PHPUnit\Framework\Attributes\DataProvider;
 
@@ -136,7 +136,7 @@ class SamlIdpSelectionPageTest extends FeatureTestCase
 
     public function testBrokenIdpSettingsFailSelectionPage()
     {
-        File::delete(config('cu-auth.cert-path').'/idp_weill.json');
+        app(CertStore::class)->delete(CertStore::idpSettingsFilename('weill'));
 
         $this->get(route('cu-auth.sso-select'))
             ->assertServerError();
