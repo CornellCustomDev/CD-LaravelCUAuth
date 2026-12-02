@@ -37,7 +37,8 @@ there any more. If `cu-auth:generate-keys` does not find the SP key pair, it cre
 until the IdP registration is updated. So move the files before deploying 2.0.
 
 In both cases below, if `config/cu-auth.php` or `config/php-saml-toolkit.php` were published, replace them and 
-transfer any values that were changed locally:
+transfer any values that were changed locally. A published `config/cu-auth.php` from 1.x has `cert-path`, which is now 
+ignored, and a published `config/php-saml-toolkit.php` reads the key files from the old location:
 
 ```bash
 php artisan vendor:publish --tag=starterkit:cu-auth-config --force
