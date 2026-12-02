@@ -63,13 +63,18 @@ class CertStore
         }
     }
 
+    /**
+     * @throws Exception if the file cannot be deleted
+     */
     public function delete(string $filename): void
     {
-        $this->disk()->delete($this->path($filename));
+        if (! $this->disk()->delete($this->path($filename))) {
+            throw new Exception("Unable to delete $filename from the SAML cert disk.");
+        }
     }
 
     /**
-     * @throws Exception if the disk or the directory is configured as public
+     * @throws Exception if the disk or the directory is configured as public, or the path has . or .. segments
      */
     private function disk(): Filesystem
     {
@@ -104,10 +109,17 @@ class CertStore
      */
     private function ensureNotPublic(array $diskConfig, string $directory): void
     {
+        $isLocal = ($diskConfig['driver'] ?? null) === 'local';
+        $localDirectory = $this->normalizePath(($diskConfig['root'] ?? '').'/'.$directory);
+
+        // These would be resolved after the checks below, so the path could lead somewhere else.
+        if (preg_match('#(^|/)\.\.?(/|$)#', $isLocal ? $localDirectory : $directory)) {
+            throw new Exception('The SAML cert disk root and cu-auth.cert_path cannot have "." or ".." segments.');
+        }
+
         $isPublic = ($diskConfig['visibility'] ?? null) === 'public';
 
-        if (! $isPublic && ($diskConfig['driver'] ?? null) === 'local') {
-            $localDirectory = $this->normalizePath(($diskConfig['root'] ?? '').'/'.$directory);
+        if (! $isPublic && $isLocal) {
             foreach ([public_path(), storage_path('app/public')] as $publicPath) {
                 $isPublic = $isPublic || str_starts_with($localDirectory.'/', $this->normalizePath($publicPath).'/');
             }

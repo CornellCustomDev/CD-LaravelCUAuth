@@ -8,6 +8,7 @@ use Exception;
 use Illuminate\Contracts\Filesystem\Filesystem;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Storage;
+use Mockery;
 
 class CertStoreTest extends FeatureTestCase
 {
@@ -180,7 +181,50 @@ class CertStoreTest extends FeatureTestCase
         $this->assertFalse((new CertStore)->exists(CertStore::SP_KEY));
     }
 
+    public function testDotSegmentsInThePathAreRefused()
+    {
+        // Paths that would resolve to storage/app/public/keys after the public check
+        config([
+            'cu-auth.cert_disk' => 'app',
+            'filesystems.disks.app' => ['driver' => 'local', 'root' => storage_path('app')],
+        ]);
+        foreach (['./public/keys', 'private/../public/keys', '..'] as $certPath) {
+            config(['cu-auth.cert_path' => $certPath]);
+            $this->assertLocationIsRefused('segments');
+        }
+        $this->assertDirectoryDoesNotExist(storage_path('app/public/keys'));
+
+        // In the root of a local disk
+        config(['cu-auth.cert_path' => 'keys', 'filesystems.disks.app.root' => storage_path('app/private/../public')]);
+        $this->assertLocationIsRefused('segments');
+
+        // On other disks
+        $this->useCertDisk(certPath: 'saml/../keys');
+        $this->assertLocationIsRefused('segments');
+
+        // Dots within a name are not segments.
+        $disk = $this->useCertDisk(certPath: 'saml.keys/v1..2');
+        (new CertStore)->put(CertStore::IDP_CERT, 'contents');
+        $disk->assertExists('saml.keys/v1..2/idp_cert.pem');
+    }
+
+    public function testFailedDeleteIsAnError()
+    {
+        config(['cu-auth.cert_disk' => 's3', 'cu-auth.cert_path' => 'saml']);
+        $disk = Mockery::mock(Filesystem::class);
+        $disk->shouldReceive('delete')->with('saml/idp_cert_multi.json')->andReturn(false);
+        Storage::shouldReceive('disk')->with('s3')->andReturn($disk);
+
+        $this->expectExceptionMessage('Unable to delete idp_cert_multi.json');
+        (new CertStore)->delete(CertStore::IDP_CERT_MULTI);
+    }
+
     private function assertPublicLocationIsRefused(): void
+    {
+        $this->assertLocationIsRefused('cannot be kept in a public location');
+    }
+
+    private function assertLocationIsRefused(string $message): void
     {
         foreach ([
             fn (CertStore $certStore) => $certStore->put(CertStore::SP_KEY, 'private key contents'),
@@ -189,9 +233,9 @@ class CertStoreTest extends FeatureTestCase
         ] as $operation) {
             try {
                 $operation(new CertStore);
-                $this->fail('Expected an exception for a public cert location.');
+                $this->fail('Expected an exception for the cert location.');
             } catch (Exception $e) {
-                $this->assertStringContainsString('cannot be kept in a public location', $e->getMessage());
+                $this->assertStringContainsString($message, $e->getMessage());
             }
         }
     }
