@@ -9,7 +9,8 @@ use League\Flysystem\UnableToReadFile;
 
 /**
  * Reads and writes the SAML key, certificate, and IdP settings files on the disk and path
- * in config('cu-auth.cert_disk') and config('cu-auth.cert_path').
+ * in config('cu-auth.cert_disk') and config('cu-auth.cert_path'). When cert_disk is not set,
+ * the application's default filesystem disk is used.
  */
 class CertStore
 {
@@ -78,9 +79,13 @@ class CertStore
      */
     private function disk(): Filesystem
     {
-        // Not Laravel's default disk when this is empty, since that disk may be public.
-        $diskName = config('cu-auth.cert_disk') ?: 'local';
-        $this->ensureNotPublic((array) config("filesystems.disks.$diskName"), $this->directory());
+        $diskName = config('cu-auth.cert_disk') ?: config('filesystems.default');
+
+        if (empty($diskName)) {
+            throw new Exception('No SAML cert disk: set cu-auth.cert_disk or a default filesystem disk.');
+        }
+
+        $this->ensureNotPublic($diskName, (array) config("filesystems.disks.$diskName"), $this->directory());
 
         return Storage::disk($diskName);
     }
@@ -107,7 +112,7 @@ class CertStore
      *
      * @throws Exception
      */
-    private function ensureNotPublic(array $diskConfig, string $directory): void
+    private function ensureNotPublic(string $diskName, array $diskConfig, string $directory): void
     {
         $isPublic = ($diskConfig['visibility'] ?? null) === 'public';
 
@@ -126,8 +131,13 @@ class CertStore
         }
 
         if ($isPublic) {
+            $disk = config('cu-auth.cert_disk')
+                ? "the \"$diskName\" disk"
+                : "the \"$diskName\" disk (the default filesystem disk, since cu-auth.cert_disk is not set)";
+
             throw new Exception(
-                'The SAML cert files include the SP private key, so they cannot be kept in a public location. '
+                'The SAML cert files include the SP private key, so they cannot be kept in a public location, '
+                ."and the cert path on $disk is public. "
                 .'Set cu-auth.cert_disk and cu-auth.cert_path to a disk and path that are not public.'
             );
         }

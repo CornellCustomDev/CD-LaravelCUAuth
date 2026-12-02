@@ -42,7 +42,7 @@ Both return a `RemoteIdentity` data object (readonly class) that normalizes iden
 
 ### SAML key and certificate files
 
-`src/Saml/CertStore.php` is the only place that reads or writes the SAML files (`sp_key.pem`, `sp_cert.pem`, `idp_cert.pem`, `idp_cert_multi.json`, `idp_<key>.json`). It uses the `cu-auth.cert_disk` filesystem disk (`local` by default) and `cu-auth.cert_path` (`keys`). It reads the disk on each call, with no caching (the files are only needed during SAML requests), and it throws if the disk or directory is configured as public. `SamlIdentityManager::samlSettings()` adds the file contents to `config('php-saml-toolkit')` at runtime; the config files must not read them.
+`src/Saml/CertStore.php` is the only place that reads or writes the SAML files (`sp_key.pem`, `sp_cert.pem`, `idp_cert.pem`, `idp_cert_multi.json`, `idp_<key>.json`). It uses the `cu-auth.cert_disk` filesystem disk (the application's default disk, `filesystems.default`, when unset) and `cu-auth.cert_path` (`keys`). It reads the disk on each call, with no caching (the files are only needed during SAML requests), and it throws if the disk or directory is configured as public. `SamlIdentityManager::samlSettings()` adds the file contents to `config('php-saml-toolkit')` at runtime; the config files must not read them.
 
 ### Routes registered by the package
 

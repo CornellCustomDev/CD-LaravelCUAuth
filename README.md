@@ -68,7 +68,8 @@ It is possible to have composer automatically install the keys on `composer inst
 }
 ```
 
-The SAML keys and certs are stored in `storage/app/private/keys` by default.
+The SAML keys and certs are stored in `keys` on the application's default filesystem disk, which is
+`storage/app/private/keys` in a standard Laravel installation.
 
 > _See also: [SAML key storage](SAML-KEYS.md) for storing the keys on another disk, container deployments, and upgrading to 2.0._
 
