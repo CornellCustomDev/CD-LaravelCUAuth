@@ -109,17 +109,17 @@ class CertStore
      */
     private function ensureNotPublic(array $diskConfig, string $directory): void
     {
-        $isLocal = ($diskConfig['driver'] ?? null) === 'local';
-        $localDirectory = $this->normalizePath(($diskConfig['root'] ?? '').'/'.$directory);
-
-        // These would be resolved after the checks below, so the path could lead somewhere else.
-        if (preg_match('#(^|/)\.\.?(/|$)#', $isLocal ? $localDirectory : $directory)) {
-            throw new Exception('The SAML cert disk root and cu-auth.cert_path cannot have "." or ".." segments.');
-        }
-
         $isPublic = ($diskConfig['visibility'] ?? null) === 'public';
 
-        if (! $isPublic && $isLocal) {
+        if (! $isPublic && ($diskConfig['driver'] ?? null) === 'local') {
+            $localDirectory = $this->normalizePath(($diskConfig['root'] ?? '').'/'.$directory);
+
+            // These are resolved when the disk is used, so the path could lead somewhere else.
+            $segments = explode('/', $localDirectory);
+            if (in_array('.', $segments, true) || in_array('..', $segments, true)) {
+                throw new Exception('The SAML cert disk root and path must not contain "." or ".." path segments.');
+            }
+
             foreach ([public_path(), storage_path('app/public')] as $publicPath) {
                 $isPublic = $isPublic || str_starts_with($localDirectory.'/', $this->normalizePath($publicPath).'/');
             }

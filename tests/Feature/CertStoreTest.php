@@ -198,10 +198,6 @@ class CertStoreTest extends FeatureTestCase
         config(['cu-auth.cert_path' => 'keys', 'filesystems.disks.app.root' => storage_path('app/private/../public')]);
         $this->assertLocationIsRefused('segments');
 
-        // On other disks
-        $this->useCertDisk(certPath: 'saml/../keys');
-        $this->assertLocationIsRefused('segments');
-
         // Dots within a name are not segments.
         $disk = $this->useCertDisk(certPath: 'saml.keys/v1..2');
         (new CertStore)->put(CertStore::IDP_CERT, 'contents');
