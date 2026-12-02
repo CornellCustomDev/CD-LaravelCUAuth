@@ -29,10 +29,11 @@ class CertStoreTest extends FeatureTestCase
         File::deleteDirectory(storage_path('app/private/keys'));
     }
 
-    public function testDefaultsToKeysOnTheLocalDisk()
+    public function testDefaultsToKeysOnTheDefaultDisk()
     {
         $certStore = new CertStore;
-        $this->assertSame('local', config('cu-auth.cert_disk'));
+        $this->assertNull(config('cu-auth.cert_disk'));
+        $this->assertSame('local', config('filesystems.default'));
         $this->assertSame('keys', config('cu-auth.cert_path'));
 
         $certStore->put(CertStore::IDP_CERT, 'first');
@@ -126,13 +127,38 @@ class CertStoreTest extends FeatureTestCase
         $this->assertFalse((new CertStore)->exists(CertStore::SP_KEY));
     }
 
-    public function testEmptyCertDiskIsTheLocalDisk()
+    public function testUnsetCertDiskIsTheDefaultDisk()
     {
-        // As with SAML_CERT_DISK= in .env; not the default disk, which may be public
-        config(['cu-auth.cert_disk' => '', 'filesystems.default' => 'public']);
+        // A default disk that is not "local", such as a private bucket
+        $disk = Storage::fake('s3');
+        config(['filesystems.default' => 's3']);
+
+        // Not set, and as with SAML_CERT_DISK= in .env
+        foreach ([null, ''] as $index => $certDisk) {
+            config(['cu-auth.cert_disk' => $certDisk]);
+            (new CertStore)->put(CertStore::IDP_CERT, "contents $index");
+            $this->assertSame("contents $index", $disk->get('keys/idp_cert.pem'));
+            $this->assertSame("contents $index", (new CertStore)->get(CertStore::IDP_CERT));
+        }
+        $this->assertDirectoryDoesNotExist(storage_path('app/private/keys'));
+    }
+
+    public function testCertDiskIsUsedInsteadOfTheDefaultDisk()
+    {
+        $defaultDisk = Storage::fake('s3');
+        config(['filesystems.default' => 's3', 'cu-auth.cert_disk' => 'local']);
 
         (new CertStore)->put(CertStore::IDP_CERT, 'contents');
         $this->assertFileExists(storage_path('app/private/keys/idp_cert.pem'));
+        $defaultDisk->assertDirectoryEmpty('/');
+    }
+
+    public function testNoCertDiskAndNoDefaultDiskIsAnError()
+    {
+        config(['cu-auth.cert_disk' => null, 'filesystems.default' => null]);
+
+        $this->expectExceptionMessage('No SAML cert disk');
+        (new CertStore)->exists(CertStore::SP_KEY);
     }
 
     public function testMissingFilesAreNullAndFailSamlSettings()
@@ -153,6 +179,21 @@ class CertStoreTest extends FeatureTestCase
         $disk = $this->useCertDisk();
         config(['filesystems.disks.s3.visibility' => 'public']);
 
+        $this->assertPublicLocationIsRefused();
+        $disk->assertDirectoryEmpty('/');
+    }
+
+    public function testPublicDefaultDiskIsRefused()
+    {
+        // Laravel's "public" disk as the default, with no cert disk set
+        config(['cu-auth.cert_disk' => null, 'filesystems.default' => 'public']);
+        $this->assertPublicLocationIsRefused();
+        $this->assertLocationIsRefused('the "public" disk (the default filesystem disk, since cu-auth.cert_disk is not set)');
+        $this->assertDirectoryDoesNotExist(storage_path('app/public/keys'));
+
+        // A default disk with public visibility
+        $disk = Storage::fake('s3');
+        config(['filesystems.default' => 's3', 'filesystems.disks.s3.visibility' => 'public']);
         $this->assertPublicLocationIsRefused();
         $disk->assertDirectoryEmpty('/');
     }
