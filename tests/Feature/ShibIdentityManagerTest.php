@@ -266,6 +266,44 @@ class ShibIdentityManagerTest extends FeatureTestCase
     {
         $router->get('/test/login', fn () => 'OK')->name('login')->middleware(['web', CUAuth::class]);
         $router->get('/test/web', fn () => 'OK')->name('test.web')->middleware(['web', CUAuth::class]);
+        $router->get('/test/require-auth', fn () => 'OK')->name('test.require-auth')->middleware(['web', 'auth']);
+    }
+
+    /**
+     * A page guarded only by Laravel's auth middleware is reached after one trip through SSO.
+     */
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testSsoReturnsToAuthProtectedPageAsLocalUser()
+    {
+        config(['cu-auth.require_local_user' => true]);
+        config(['cu-auth.apache_shib_user_variable' => 'REMOTE_USER_TEST']);
+        Event::listen(CUAuthenticated::class, fn () => auth()->login($this->getTestUser()));
+        $page = 'https://localhost/test/require-auth';
+
+        $this->get($page)->assertRedirect('https://localhost/test/login');
+        $this->get('https://localhost/test/login')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => $page]));
+
+        // The IdP's cross-site POST to sso/acs arrives without the session cookie.
+        $this->flushSession();
+        $this->withServerVariables(['REMOTE_USER_TEST' => 'abc123'])
+            ->get(route('cu-auth.sso-acs', ['redirect_url' => $page]))
+            ->assertRedirect($page);
+
+        $this->assertAuthenticated();
+        $this->get($page)->assertOk();
+    }
+
+    public function testSsoReturnDoesNotLogInLocalUserUnlessRequired()
+    {
+        config(['cu-auth.apache_shib_user_variable' => 'REMOTE_USER_TEST']);
+        Event::listen(CUAuthenticated::class, fn () => auth()->login($this->getTestUser()));
+
+        $this->withServerVariables(['REMOTE_USER_TEST' => 'abc123'])
+            ->get(route('cu-auth.sso-acs', ['redirect_url' => '/test']))
+            ->assertRedirect(secure_url('/test'));
+
+        $this->assertGuest();
     }
 
     #[DefineRoute('usesCUAuthLoginRoute')]
