@@ -277,7 +277,9 @@ class ShibIdentityManagerTest extends FeatureTestCase
     {
         config(['cu-auth.require_local_user' => true]);
         config(['cu-auth.apache_shib_user_variable' => 'REMOTE_USER_TEST']);
-        Event::listen(CUAuthenticated::class, fn () => auth()->login($this->getTestUser()));
+        $user = $this->getTestUser();
+        $user->save();
+        Event::listen(CUAuthenticated::class, fn () => auth()->login($user));
         $page = 'https://localhost/test/require-auth';
 
         $this->get($page)->assertRedirect('https://localhost/test/login');
@@ -290,8 +292,26 @@ class ShibIdentityManagerTest extends FeatureTestCase
             ->get(route('cu-auth.sso-acs', ['redirect_url' => $page]))
             ->assertRedirect($page);
 
-        $this->assertAuthenticated();
+        $this->assertAuthenticatedAs($user);
+
+        // Drop the guard's cached user, so the page must restore the login from the session.
+        $this->app['auth']->forgetGuards();
         $this->get($page)->assertOk();
+    }
+
+    /**
+     * ACS without a remote identity does not ask the app to log in a local user.
+     */
+    public function testSsoReturnWithoutRemoteIdentityDoesNotLogInLocalUser()
+    {
+        config(['cu-auth.require_local_user' => true]);
+        config(['cu-auth.apache_shib_user_variable' => 'REMOTE_USER_TEST']);
+        Event::listen(CUAuthenticated::class, AuthorizeUser::class);
+
+        $this->get(route('cu-auth.sso-acs', ['redirect_url' => '/test']))
+            ->assertRedirect(secure_url('/test'));
+
+        $this->assertGuest();
     }
 
     public function testSsoReturnDoesNotLogInLocalUserUnlessRequired()
