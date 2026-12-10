@@ -259,6 +259,97 @@ class ShibIdentityManagerTest extends FeatureTestCase
             ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/test/web']));
     }
 
+    /**
+     * Routes for an app whose "login" route is protected by CUAuth, the target of Laravel's auth middleware.
+     */
+    protected static function usesCUAuthLoginRoute($router): void
+    {
+        $router->get('/test/login', fn () => 'OK')->name('login')->middleware(['web', CUAuth::class]);
+        $router->get('/test/web', fn () => 'OK')->name('test.web')->middleware(['web', CUAuth::class]);
+        $router->get('/test/require-auth', fn () => 'OK')->name('test.require-auth')->middleware(['web', 'auth']);
+    }
+
+    /**
+     * A page guarded only by Laravel's auth middleware is reached after one trip through SSO.
+     */
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testSsoReturnsToAuthProtectedPageAsLocalUser()
+    {
+        config(['cu-auth.require_local_user' => true]);
+        config(['cu-auth.apache_shib_user_variable' => 'REMOTE_USER_TEST']);
+        $user = $this->getTestUser();
+        $user->save();
+        Event::listen(CUAuthenticated::class, fn () => auth()->login($user));
+        $page = 'https://localhost/test/require-auth';
+
+        $this->get($page)->assertRedirect('https://localhost/test/login');
+        $this->get('https://localhost/test/login')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => $page]));
+
+        // The IdP's cross-site POST to sso/acs arrives without the session cookie.
+        $this->flushSession();
+        $this->withServerVariables(['REMOTE_USER_TEST' => 'abc123'])
+            ->get(route('cu-auth.sso-acs', ['redirect_url' => $page]))
+            ->assertRedirect($page);
+
+        $this->assertAuthenticatedAs($user);
+
+        // Drop the guard's cached user, so the page must restore the login from the session.
+        $this->app['auth']->forgetGuards();
+        $this->get($page)->assertOk();
+    }
+
+    /**
+     * ACS without a remote identity does not ask the app to log in a local user.
+     */
+    public function testSsoReturnWithoutRemoteIdentityDoesNotLogInLocalUser()
+    {
+        config(['cu-auth.require_local_user' => true]);
+        config(['cu-auth.apache_shib_user_variable' => 'REMOTE_USER_TEST']);
+        Event::listen(CUAuthenticated::class, AuthorizeUser::class);
+
+        $this->get(route('cu-auth.sso-acs', ['redirect_url' => '/test']))
+            ->assertRedirect(secure_url('/test'));
+
+        $this->assertGuest();
+    }
+
+    public function testSsoReturnDoesNotLogInLocalUserUnlessRequired()
+    {
+        config(['cu-auth.apache_shib_user_variable' => 'REMOTE_USER_TEST']);
+        Event::listen(CUAuthenticated::class, fn () => auth()->login($this->getTestUser()));
+
+        $this->withServerVariables(['REMOTE_USER_TEST' => 'abc123'])
+            ->get(route('cu-auth.sso-acs', ['redirect_url' => '/test']))
+            ->assertRedirect(secure_url('/test'));
+
+        $this->assertGuest();
+    }
+
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testLoginRouteReturnsToIntendedUrlAfterSso()
+    {
+        $this->withSession(['url.intended' => 'https://localhost/admin'])
+            ->get('https://localhost/test/login')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/admin']))
+            ->assertSessionMissing('url.intended');
+    }
+
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testLoginRouteReturnsToItselfWithoutIntendedUrl()
+    {
+        $this->get('https://localhost/test/login')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/test/login']));
+    }
+
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testOtherRoutesIgnoreIntendedUrl()
+    {
+        $this->withSession(['url.intended' => 'https://localhost/admin'])
+            ->get('https://localhost/test/web')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/test/web']));
+    }
+
     public function testRouteIsProtectedWithoutUserLookup()
     {
         config(['cu-auth.remote_user_override' => 'new-user']);
