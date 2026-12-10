@@ -259,6 +259,39 @@ class ShibIdentityManagerTest extends FeatureTestCase
             ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/test/web']));
     }
 
+    /**
+     * Routes for an app whose "login" route is protected by CUAuth, the target of Laravel's auth middleware.
+     */
+    protected static function usesCUAuthLoginRoute($router): void
+    {
+        $router->get('/test/login', fn () => 'OK')->name('login')->middleware(['web', CUAuth::class]);
+        $router->get('/test/web', fn () => 'OK')->name('test.web')->middleware(['web', CUAuth::class]);
+    }
+
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testLoginRouteReturnsToIntendedUrlAfterSso()
+    {
+        $this->withSession(['url.intended' => 'https://localhost/admin'])
+            ->get('https://localhost/test/login')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/admin']))
+            ->assertSessionMissing('url.intended');
+    }
+
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testLoginRouteReturnsToItselfWithoutIntendedUrl()
+    {
+        $this->get('https://localhost/test/login')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/test/login']));
+    }
+
+    #[DefineRoute('usesCUAuthLoginRoute')]
+    public function testOtherRoutesIgnoreIntendedUrl()
+    {
+        $this->withSession(['url.intended' => 'https://localhost/admin'])
+            ->get('https://localhost/test/web')
+            ->assertRedirect(route('cu-auth.sso-login', ['redirect_url' => 'https://localhost/test/web']));
+    }
+
     public function testRouteIsProtectedWithoutUserLookup()
     {
         config(['cu-auth.remote_user_override' => 'new-user']);
