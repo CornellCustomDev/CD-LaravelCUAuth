@@ -18,7 +18,6 @@ class AuthorizeUser
     {
         $remoteIdentity ??= $this->identityManager->getIdentity();
 
-        // Look for a matching user.
         $email = $remoteIdentity->primaryEmail();
         if (blank($email)) {
             Log::info("AuthorizeUser: No primary email for {$remoteIdentity->id()}; not logging in.");
@@ -26,15 +25,17 @@ class AuthorizeUser
             return;
         }
 
+        // Look for a matching user.
         $userModel = config('auth.providers.users.model');
-        $user = $userModel::firstOrCreate(
-            ['email' => $email],
-            [
-                'name' => $remoteIdentity->name() ?: $remoteIdentity->id(),
-                'password' => Str::random(32),
-            ]
-        );
-        if ($user->wasRecentlyCreated) {
+        $user = $userModel::firstWhere('email', $email);
+
+        if (empty($user)) {
+            // User does not exist, so create them.
+            $user = new $userModel;
+            $user->name = $remoteIdentity->name();
+            $user->email = $email;
+            $user->password = Str::random(32);
+            $user->save();
             Log::info("AuthorizeUser: Created user $user->email with ID $user->id.");
         }
 
